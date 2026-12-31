@@ -106,6 +106,8 @@ b.pwm(0, 1000, 25)              % 1000 Hz on DIO0, high for 25 % of the time
 b.pwm(0, 0)                     % off
 ```
 
+A high output is about 5 V, not 3.3 V, so check first that the part you connect can take it.
+
 ## Good to know
 
 - **SD card:** a stream to MATLAB switches the board's SD card off. Otherwise the firmware can write the
@@ -143,3 +145,5 @@ They need Python 3 for the simulated board. In Octave:
 ## License
 
 [MIT](LICENSE)
+
+MATLAB is a registered trademark of The MathWorks, Inc. This package is not from MathWorks.
