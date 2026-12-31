@@ -5,8 +5,7 @@ outputs, and open recordings from the SD card or the DAQiFi app.
 
 It is plain MATLAB code and needs no toolbox. You need MATLAB R2020b or newer.
 
-**State:** the tests run in GNU Octave 8.4, with a simulated board and with recordings from real boards.
-It has not run in MATLAB yet, and not with a real board. Please
+**This package is in beta.** Its tests run in GNU Octave 8.4. Please
 [open an issue](https://github.com/daqifi/daqifi-matlab/issues) when something does not work for you.
 
 ## Install
