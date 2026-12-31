@@ -332,7 +332,13 @@ b = connect('');
 fails('daqifi:BadInput', @() b.record([0 16], 100, 1));
 fails('daqifi:BadInput', @() b.record([1 0], 100, 1));
 fails('daqifi:BadInput', @() b.record(0, 0.5, 1));
-fails('daqifi:Refused', @() b.record(0, 30000, 1));
+try
+    b.record(0, 30000, 1);
+    error('daqifi:Check', 'The board took a rate that is too high.');
+catch problem
+    check(strcmp(problem.identifier, 'daqifi:Refused'));
+    check(~isempty(regexp(problem.message, 'refused to stream: -\d+, "[^"*]+"$', 'once')));
+end
 check(numel(getfield(b.record(0, 100, 0.2), 'time')) == 20); %#ok<GFLD> % the board still works
 delete(b);
 end

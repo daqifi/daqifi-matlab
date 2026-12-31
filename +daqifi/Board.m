@@ -273,10 +273,11 @@ classdef Board < handle
             obj.Buffer = [obj.Buffer, obj.take()];
             [frames, used, skipped] = daqifi.internal.decodeFrames(obj.Buffer);
             if isempty(frames.ticks) && ~obj.HasData
-                refusal = regexp(printable(obj.Buffer), '\*\*ERROR[^\r\n]*', 'match', 'once');
+                refusal = regexp(printable(obj.Buffer), '\*\*ERROR[^\r\n]*(?=[\r\n])', 'match', 'once');
                 if ~isempty(refusal)
                     obj.stop();
-                    error('daqifi:Refused', 'The board refused to stream: %s', refusal);
+                    error('daqifi:Refused', 'The board refused to stream: %s', ...
+                        regexprep(refusal, '^\*\*ERROR: *', ''));
                 end
             end
             held = zeros(1, 0);
