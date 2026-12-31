@@ -139,6 +139,23 @@ near(rec.time, [0; 0.01; 0.02], 1e-6);
 near(rec.data, [1.25; 1.5; -2], 1e-12);
 end
 
+function test_app_export_when_the_clocks_change()
+rec = daqifi.readLog(temporary('.csv', uint8(sprintf(['Time,AI0 (V)\n2026-11-01T01:59:59.0000000-06:00,1\n' ...
+    '2026-11-01T01:00:00.0000000-07:00,2\n2026-11-01T08:00:01.0000000Z,3\n2026-11-01T13:30:02.0000000+05:30,4\n']))));
+near(rec.time, [0; 1; 2; 3], 1e-6);
+near(rec.data, [1; 2; 3; 4], 0);
+end
+
+function test_app_export_keeps_the_unit_of_each_column()
+rec = daqifi.readLog(temporary('.csv', uint8(sprintf('Relative Time (s),AI5 (raw counts)\n0.0,2048\n0.1,2049\n'))));
+check(strcmp(rec.unit, 'code') && isequal(rec.units, {'code'}) && strcmp(rec.scaling, 'none') && isequal(rec.channels, 5));
+rec = daqifi.readLog(temporary('.csv', uint8(sprintf(['Relative Time (s),AI0 (V),Oven [AI1] (degC),Temp (AI3),DIO0 (0/1)\n' ...
+    '0.0,1,200,3,1\n0.1,2,201,4,0\n']))));
+check(strcmp(rec.unit, 'mixed') && isequal(rec.units, {'V', 'degC', 'unknown'}) && isequal(rec.channels(1:2), [0 1]));
+rec = daqifi.readLog(temporary('.csv', uint8(sprintf('Relative Time (s),AI0 (V),AI1 (V)\n0.0,1,2\n'))));
+check(strcmp(rec.unit, 'V') && isequal(rec.units, {'V', 'V'}) && strcmp(rec.scaling, 'calibrated'));
+end
+
 function test_app_export_with_other_names()
 % These two files come from the tests of the app.
 a = daqifi.readLog(fixture('app_export_absolute.csv'));
@@ -222,6 +239,31 @@ function test_record_joins_inputs_and_lines_of_one_moment()
 b = connect('--split');
 rec = b.record([0 1], 200, 1, 'Digital', true);
 check(numel(rec.time) == 200 && ~any(isnan(rec.data(:))) && ~any(any(isnan(rec.digital))));
+delete(b);
+end
+
+function test_record_joins_a_moment_that_arrives_in_two_reads()
+b = connect('--late');
+rec = b.record([0 1], 20, 1, 'Digital', true);
+check(numel(rec.time) == 20 && ~any(isnan(rec.data(:))) && ~any(any(isnan(rec.digital))));
+near(rec.data(:, 1), 2.5 + 2 * sin(2 * pi * rec.time), 0.001);
+b.start([0 1], 20, 'Digital', true);
+rows = 0;
+limit = tic;
+while rows < 10 && toc(limit) < 5
+    part = b.readStream();
+    check(size(part.digital, 1) == numel(part.time) && ~any(isnan(part.digital(:))) && ~any(isnan(part.data(:))));
+    rows = rows + numel(part.time);
+    pause(0.005);
+end
+check(rows >= 10);
+delete(b);
+end
+
+function test_record_keeps_a_last_sample_without_its_lines()
+b = connect('--late --end 9');
+rec = b.record([0 1], 20, 3, 'Digital', true);
+check(numel(rec.time) == 10 && all(isnan(rec.digital(10, :))) && ~any(any(isnan(rec.digital(1:9, :)))));
 delete(b);
 end
 

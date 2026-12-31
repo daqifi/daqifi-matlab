@@ -74,6 +74,7 @@ class Board:
         self.count = 0
         self.start = time.monotonic()
         self.out = b""
+        self.later = None               # (when, bytes)
 
     def say(self, text):
         self.out += (text + "\r\n").encode()
@@ -150,6 +151,9 @@ class Board:
 
     def stream(self):
         """The samples that are due."""
+        if self.later and time.monotonic() >= self.later[0]:
+            self.out += self.later[1]
+            self.later = None
         while self.rate and time.monotonic() >= self.start + self.count / self.rate:
             seconds = self.count / self.rate
             number = self.count
@@ -172,6 +176,13 @@ class Board:
             lines = []
             if self.lines:
                 lines = [field(5, struct.pack("<H", self.options.high | (number // 5 % 2) << 2))]
+            if self.options.late and lines and codes:
+                self.out += message(*parts)
+                if self.options.end and number == self.options.end:
+                    self.rate = 0           # and the lines of the last sample never come
+                    continue
+                self.later = (time.monotonic() + 0.02, message(field(1, ticks), *lines))
+                continue
             if self.options.split and lines and codes:
                 self.out += message(*parts) + message(field(1, ticks), *lines)
                 continue
@@ -215,6 +226,7 @@ def main():
     parser.add_argument("--running", type=int, default=0, help="stream already, at this rate")
     parser.add_argument("--short", action="store_true", help="leave a channel out of some messages")
     parser.add_argument("--split", action="store_true", help="send the digital lines in messages of their own")
+    parser.add_argument("--late", action="store_true", help="like --split, with the lines 20 ms later")
     parser.add_argument("--lose", action="store_true", help="lose a sample in 50")
     parser.add_argument("--damage", action="store_true", help="put bytes between two messages that belong to none")
     parser.add_argument("--end", type=int, default=0, help="stop by itself after this many samples")

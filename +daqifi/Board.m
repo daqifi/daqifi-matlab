@@ -30,6 +30,7 @@ classdef Board < handle
         Link = []
         Interface = 0       % where a stream goes: 0 is USB, 1 is WiFi
         Channels = []
+        Digital = false
         Rate = 0
         Buffer = zeros(1, 0)
         Clock = []
@@ -120,6 +121,7 @@ classdef Board < handle
             obj.command(sprintf('DIO:PORt:ENAble %d', digital));
             obj.command(sprintf('ENAble:VOLTage:DC %d', sum(2 .^ channels)));
             obj.Channels = channels;
+            obj.Digital = digital;
             obj.Rate = double(rate);
             obj.Buffer = zeros(1, 0);
             obj.Clock = [];
@@ -136,7 +138,7 @@ classdef Board < handle
             if ~obj.IsStreaming
                 error('daqifi:NotStreaming', 'No stream is running. Start one with start.');
             end
-            rec = obj.takeSamples();
+            rec = obj.takeSamples(false);
         end
 
         function stop(obj)
@@ -233,14 +235,15 @@ classdef Board < handle
             parts = {};
             silent = tic;
             while true
-                part = obj.takeSamples();
+                ended = toc(silent) > 5 + 1 / rate;
+                part = obj.takeSamples(ended);
                 if ~isempty(part.time)
                     parts{end + 1} = part; %#ok<AGROW>
                     silent = tic;
                     if part.time(end) >= last - 0.25 / rate
                         break
                     end
-                elseif toc(silent) > 5 + 1 / rate
+                elseif ended
                     if isempty(parts)
                         error('daqifi:NoData', 'The board started, but no samples arrive.');
                     end
@@ -255,7 +258,7 @@ classdef Board < handle
             time = cat(1, parts.time);
             keep = time < last + 0.5 / rate;
             digitalRows = cat(1, parts.digital);
-            if size(digitalRows, 1) == numel(time)
+            if digital
                 digitalRows = digitalRows(keep, :);
             end
             data = cat(1, parts.data);
@@ -265,7 +268,8 @@ classdef Board < handle
             rec.skippedBytes = sum([parts.skippedBytes]);
         end
 
-        function rec = takeSamples(obj)
+        function rec = takeSamples(obj, final)
+            % FINAL also takes a sample whose digital lines, or inputs, did not arrive yet.
             obj.Buffer = [obj.Buffer, obj.take()];
             [frames, used, skipped] = daqifi.internal.decodeFrames(obj.Buffer);
             if isempty(frames.ticks) && ~obj.HasData
@@ -275,9 +279,17 @@ classdef Board < handle
                     error('daqifi:Refused', 'The board refused to stream: %s', refusal);
                 end
             end
+            held = zeros(1, 0);
+            isHalf = (frames.len > 0) == isnan(frames.digital);
+            if ~final && obj.Digital && ~isempty(obj.Channels) && ~isempty(isHalf) && isHalf(end) ...
+                    && ~(numel(isHalf) > 1 && isHalf(end - 1) && frames.ticks(end - 1) == frames.ticks(end))
+                % The other half of this sample can be in the next bytes, so it waits for them.
+                held = obj.Buffer(frames.from(end):frames.to(end));
+                frames = structfun(@(column) column(1:end - 1), frames, 'UniformOutput', false);
+            end
             [ticks, codes, isFloat, digital, dropped] = ...
                 daqifi.internal.framesToRows(obj.Buffer, frames, obj.Channels);
-            obj.Buffer = obj.Buffer(used + 1:end);
+            obj.Buffer = [held, obj.Buffer(used + 1:end)];
             obj.HasData = obj.HasData || ~isempty(ticks);
             if dropped > 0
                 warning('daqifi:ShortMessages', ['%d samples were left out, because the board did not say ' ...
@@ -289,6 +301,11 @@ classdef Board < handle
             names = arrayfun(@(c) sprintf('AI%d', c), obj.Channels, 'UniformOutput', false);
             rec = daqifi.internal.makeRecording(time, data, obj.Channels, names, digital, unit, obj.Rate, ...
                 obj.Info, obj.Address);
+            if ~obj.Digital
+                rec.digital = [];
+            elseif isempty(rec.digital)
+                rec.digital = NaN(numel(time), 16);     % so that parts can be put together
+            end
             rec.scaling = scaling;
             rec.skippedBytes = skipped;
         end

@@ -17,6 +17,6 @@ if ~isempty(rec.digital)
 end
 tt = array2timetable(data, 'RowTimes', seconds(rec.time), 'VariableNames', names);
 units = repmat({''}, 1, numel(names));
-units(1:numel(rec.names)) = {rec.unit};
+units(1:numel(rec.names)) = rec.units;
 tt.Properties.VariableUnits = units;
 end

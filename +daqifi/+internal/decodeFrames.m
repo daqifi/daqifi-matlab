@@ -5,7 +5,7 @@ function [frames, used, skipped, infos] = decodeFrames(bytes)
 %
 %   FRAMES describes the messages with samples: ticks, where the values of the inputs are
 %   (first, len, isFloat), the mask of the channels in a short message, and the digital
-%   lines (NaN when absent). USED is how many bytes were taken. The rest is the start of a
+%   lines (NaN when absent). Its bytes, with the length, are FROM to TO. USED is how many bytes were taken. The rest is the start of a
 %   message that has not arrived completely. SKIPPED counts bytes that belong to no
 %   message. INFOS is a cell array with the bytes of each message about the board.
 total = numel(bytes);
@@ -101,7 +101,8 @@ lengthBytes = 1 + (ends - bodies + 1 >= 128);
 skipped = skipped + sum(ends(isBad) - bodies(isBad) + 1 + lengthBytes(isBad));
 keep = ~isBad & ~isInfo & (len > 0 | ~isnan(digital));
 frames = struct('ticks', ticks(keep), 'first', first(keep), 'len', len(keep), ...
-    'isFloat', isFloat(keep), 'mask', mask(keep), 'digital', digital(keep));
+    'isFloat', isFloat(keep), 'mask', mask(keep), 'digital', digital(keep), ...
+    'from', bodies(keep) - 1, 'to', ends(keep));     % a sample has one byte for its length
 end
 
 function [state, body, last] = messageAt(bytes, p, total)

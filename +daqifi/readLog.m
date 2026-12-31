@@ -7,7 +7,9 @@ function rec = readLog(file, info)
 %   REC.data     the values, one column for each channel
 %   REC.channels the input numbers, and REC.names what each column is called
 %   REC.digital  the 16 digital lines as 0 and 1, or [] when they were not recorded
-%   REC.unit     'V', or 'code' when the file says too little to convert to volts
+%   REC.unit     'V', 'code' when the file says too little to convert to volts, 'unknown' when
+%                it does not say what the values are, 'mixed' when the columns differ
+%   REC.units    the unit of each column
 %   REC.rate     samples in a second
 %   REC.missing  how many samples are missing between the first and the last
 %   REC.board    model, serial number and firmware version, where the file has them
@@ -230,13 +232,16 @@ if strncmp(names{1}, 'Relative', 8)
     time = table(:, 1);
     data = table(:, 2:end);
 else
-    % 2026-12-27T20:53:46.1234567-07:00 becomes six numbers. The zone is the same in each row.
-    body = regexprep(body, ['^"?(\d+)-(\d+)-(\d+)[T ](\d+):(\d+):([\d.]+)(?:Z|[+-]\d\d:?\d\d)?"?'], ...
-        ['$1' delimiter '$2' delimiter '$3' delimiter '$4' delimiter '$5' delimiter '$6'], 'lineanchors');
-    [table, skipped] = readNumbers(body, numel(names) + 5, delimiter);
+    % 2026-12-27T20:53:46.1234567-07:00 becomes eight numbers, the last two -07 and -00. The
+    % offset can change in a recording, when the clocks change.
+    body = regexprep(body, ['^("?\d+-\d+-\d+[T ][\d:.]+)Z?("?' delimiter ')'], '$1+00:00$2', 'lineanchors');
+    body = regexprep(body, '^"?(\d+)-(\d+)-(\d+)[T ](\d+):(\d+):([\d.]+)([+-])(\d\d):?(\d\d)"?', ...
+        strrep('$1,$2,$3,$4,$5,$6,$7$8,$7$9', ',', delimiter), 'lineanchors');
+    [table, skipped] = readNumbers(body, numel(names) + 7, delimiter);
     days = datenum(table(:, 1), table(:, 2), table(:, 3)); %#ok<DATNM>
-    time = (days - days(1)) * 86400 + table(:, 4) * 3600 + table(:, 5) * 60 + table(:, 6);
-    data = table(:, 7:end);
+    time = (days - days(1)) * 86400 + (table(:, 4) - table(:, 7)) * 3600 + ...
+        (table(:, 5) - table(:, 8)) * 60 + table(:, 6);
+    data = table(:, 9:end);
 end
 names = names(2:end);
 time = time - time(1);
@@ -258,8 +263,31 @@ end
 info = daqifi.internal.decodeInfo([]);
 rec = daqifi.internal.makeRecording(time, data(:, ~isLine), channels(~isLine), names(~isLine), ...
     digital, 'V', [], info, file);
+rec.units = cellfun(@unitOf, rec.names, 'UniformOutput', false);
+rec.unit = 'mixed';
+if isempty(rec.units)
+    rec.unit = 'V';
+elseif all(strcmp(rec.units, rec.units{1}))
+    rec.unit = rec.units{1};
+end
 rec.scaling = 'calibrated';
+if any(ismember(rec.units, {'code', 'unknown'}))
+    rec.scaling = 'none';
+end
 rec.skippedBytes = skipped;
+end
+
+function unit = unitOf(name)
+% The app ends the name of a column with its unit: "Light [AI5] (V)", "AI5 (raw counts)". Older
+% versions name no unit. In "Temp (AI3)" the brackets hold the input.
+unit = regexp(name, ' \(([^()]+)\)$', 'tokens', 'once');
+if isempty(unit) || ~isempty(regexp(unit{1}, '^AI\d+$', 'once'))
+    unit = 'unknown';
+elseif strcmp(unit{1}, 'raw counts')
+    unit = 'code';
+else
+    unit = unit{1};
+end
 end
 
 function [table, skipped] = readNumbers(text, columns, delimiter)

@@ -51,6 +51,7 @@ legend(rec.names)
 | `data` | Volts, one column for each input |
 | `channels`, `names` | The input numbers, and their names (`AI0`) |
 | `digital` | The 16 digital lines as 0 and 1. Add `"Digital", true` to `record` to get them |
+| `unit`, `units` | The unit of the values, and of each column |
 | `rate`, `missing` | Samples in a second, and how many are missing |
 | `board` | Model, serial number and firmware version |
 
@@ -93,7 +94,8 @@ rec = daqifi.readLog("log_20261227_205346.bin", b.Info);
 ```
 
 Firmware before 3.10.0 does not always say what the values are. `readLog` then warns you, and `rec.unit` is
-`code` or `unknown` in place of `V`.
+`code` or `unknown` in place of `V`. An export of the app can have another unit in each column. Then `rec.unit` is
+`mixed`, and `rec.units` has the unit of each one.
 
 ## Digital lines
 
