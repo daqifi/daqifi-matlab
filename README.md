@@ -143,3 +143,5 @@ They need Python 3 for the simulated board. In Octave:
 ## License
 
 [MIT](LICENSE)
+
+MATLAB is a registered trademark of The MathWorks, Inc. This package is not from MathWorks.
