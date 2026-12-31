@@ -1,0 +1,144 @@
+# DAQiFi for MATLAB
+
+Connect a DAQiFi Nyquist board to MATLAB: read voltages, record and stream over USB or WiFi, set digital
+outputs, and open recordings from the SD card or the DAQiFi app.
+
+It is plain MATLAB code and needs no toolbox. You need MATLAB R2020b or newer.
+
+**State:** the tests run in GNU Octave 8.4, with a simulated board and with recordings from real boards.
+It has not run in MATLAB yet, and not with a real board. Please
+[open an issue](https://github.com/daqifi/daqifi-matlab/issues) when something does not work for you.
+
+## Install
+
+Download this repository, and add its folder to the MATLAB path:
+
+```matlab
+addpath("C:\Users\me\Documents\daqifi-matlab")
+savepath
+```
+
+## Read a voltage
+
+Connect the board with a USB cable. `serialportlist` shows the names of the ports. The board is the one
+that appears when you plug it in.
+
+```matlab
+b = daqifi.Board("COM5");       % on macOS "/dev/cu.usbmodem…", on Linux "/dev/ttyACM0"
+b.read(0)                       % volts at AI0
+b.read([0 1 2])                 % at three inputs
+clear b                         % disconnect
+```
+
+For WiFi, use the IP address of the board. The DAQiFi app shows it.
+
+```matlab
+b = daqifi.Board("192.168.1.20");
+```
+
+Only one program can use a USB port at a time, so close the DAQiFi app first.
+
+## Record
+
+```matlab
+rec = b.record([0 1], 1000, 10);     % AI0 and AI1, 1000 samples a second, 10 seconds
+plot(rec.time, rec.data)
+legend(rec.names)
+```
+
+| Field | What it holds |
+| --- | --- |
+| `time` | Seconds since the first sample |
+| `data` | Volts, one column for each input |
+| `channels`, `names` | The input numbers, and their names (`AI0`) |
+| `digital` | The 16 digital lines as 0 and 1. Add `"Digital", true` to `record` to get them |
+| `rate`, `missing` | Samples in a second, and how many are missing |
+| `board` | Model, serial number and firmware version |
+
+`missing` should be 0. If it isn't, use a lower rate or fewer inputs, or USB in place of WiFi.
+
+A value that the board could not measure is `NaN`.
+
+## Stream
+
+`start` returns at once, and `readStream` gives the samples that arrived since the last call. Call it often:
+the samples wait in memory until then.
+
+```matlab
+b.start([0 1], 100);
+for k = 1:50
+    part = b.readStream();
+    fprintf('%d new samples\n', numel(part.time));
+    pause(0.1)
+end
+b.stop();
+```
+
+[live_plot.m](examples/live_plot.m) draws a graph this way.
+
+## Open a recording
+
+```matlab
+rec = daqifi.readLog("log_20261227_205346.bin");
+tt = daqifi.toTimetable(rec);        % for stackedplot, retime, synchronize…
+```
+
+`readLog` opens the `.bin`, `.csv` and `.json` files of the SD card, and the CSV files that the DAQiFi app
+exports.
+
+A `.bin` file has no calibration in it. For a Nyquist 1, `readLog` uses the nominal range of 0 to 5 V. To use
+the calibration of your own board, connect it and pass its description:
+
+```matlab
+rec = daqifi.readLog("log_20261227_205346.bin", b.Info);
+```
+
+Firmware before 3.10.0 does not always say what the values are. `readLog` then warns you, and `rec.unit` is
+`code` or `unknown` in place of `V`.
+
+## Digital lines
+
+```matlab
+b.setDigital(3, true)           % make DIO3 an output, and set it to 1
+b.readDigital(4)                % make DIO4 an input, and read it
+b.pwm(0, 1000, 25)              % 1000 Hz on DIO0, high for 25 % of the time
+b.pwm(0, 0)                     % off
+```
+
+## Good to know
+
+- **SD card:** a stream to MATLAB switches the board's SD card off. Otherwise the firmware can write the
+  stream over your last recording. The DAQiFi app switches it on again when it starts a recording.
+- **A board that is already recording** is left alone, and `daqifi.Board` gives an error. To stop it, connect
+  with `daqifi.Board("COM5", "StopRunning", true)`.
+- **Other commands:** `b.command("...")` sends any SCPI command, and `b.ask("...")` asks a question.
+
+## Try it without a board
+
+[simulated_board.py](tests/simulated_board.py) is a simulated Nyquist 1. It needs Python 3.9 or newer.
+
+```sh
+python tests/simulated_board.py
+```
+
+Leave it running, and connect with `daqifi.Board("127.0.0.1")`. AI0 has a sine wave of 1 Hz, AI1 of 2 Hz, and
+so on.
+
+## GNU Octave
+
+The package also works in GNU Octave 8 or newer with the `instrument-control` package, except for
+`toTimetable`. Load it first with `pkg load instrument-control`.
+
+## Tests
+
+```matlab
+cd tests
+run_tests
+```
+
+They need Python 3 for the simulated board. In Octave:
+`octave-cli --eval "cd tests; run_tests"`.
+
+## License
+
+[MIT](LICENSE)
