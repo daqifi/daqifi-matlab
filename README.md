@@ -1,7 +1,15 @@
+![DAQiFi for MATLAB: read, stream and record a DAQiFi Nyquist in MATLAB](.github/images/readme-banner.webp)
+
 # DAQiFi for MATLAB
 
-Connect a DAQiFi Nyquist board to MATLAB: read voltages, record and stream over USB or WiFi, set digital
-outputs, and open recordings from the SD card or the DAQiFi app.
+[![Tests](https://img.shields.io/github/actions/workflow/status/daqifi/daqifi-matlab/tests.yml?style=flat-square&label=tests&branch=main)](https://github.com/daqifi/daqifi-matlab/actions)
+[![status: beta](https://img.shields.io/badge/status-beta-0083B7?style=flat-square)](https://github.com/daqifi/daqifi-matlab/issues)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0083B7?style=flat-square)](LICENSE)
+
+**[Install](#install)** · **[Read a voltage](#read-a-voltage)** · **[Record](#record)** · **[Open a recording](#open-a-recording)** · **[Examples](examples)** · **[Report a problem](https://github.com/daqifi/daqifi-matlab/issues)** · **[daqifi.com](https://daqifi.com/)**
+
+Connect a [DAQiFi Nyquist](https://daqifi.com/) to MATLAB: read voltages, record and stream over USB or WiFi, set digital
+outputs, and open recordings from the SD card or the [DAQiFi app](https://github.com/daqifi/daqifi-app).
 
 It is plain MATLAB code and needs no toolbox. You need MATLAB R2020b or newer.
 
@@ -142,8 +150,22 @@ run_tests
 They need Python 3 for the simulated board. In Octave:
 `octave-cli --eval "cd tests; run_tests"`.
 
-## License
+## The DAQiFi family
 
-[MIT](LICENSE)
+| Project | What it is |
+| --- | --- |
+| [DAQiFi App](https://github.com/daqifi/daqifi-app) | See, record and analyze live signals on Windows, macOS, Linux, Android and iOS |
+| [DAQiFi Live](https://github.com/daqifi/daqifi-live) | The same signals in a web page, with nothing to install: [live.daqifi.com](https://live.daqifi.com/) |
+| [DAQiFi Monitor](https://github.com/daqifi/daqifi-monitor) | Long recordings on the device, collected for you and readable from anywhere (beta) |
+| [DAQiFi Core](https://github.com/daqifi/daqifi-core) | The .NET SDK, and an MCP server for AI assistants |
+| [DAQiFi Python](https://github.com/daqifi/daqifi-python-core) | The Python library, with notebooks, Home Assistant and Node-RED |
+| [DAQiFi for LabVIEW](https://github.com/daqifi/daqifi-labview) | A module for the Python Node, and VIs |
+| **DAQiFi for MATLAB** (this repository) | A MATLAB package to read, record and stream, and to open recordings (beta) |
+| [Nyquist Firmware](https://github.com/daqifi/daqifi-nyquist-firmware) | The firmware that runs on every Nyquist |
+| [Nyquist Hardware](https://github.com/daqifi/daqifi-nyquist-hardware) | Open schematics |
+
+---
+
+Made by [DAQiFi](https://daqifi.com/) · [Contact](https://daqifi.com/contact-us/) · [MIT license](LICENSE)
 
 MATLAB is a registered trademark of The MathWorks, Inc. This package is not from MathWorks.
