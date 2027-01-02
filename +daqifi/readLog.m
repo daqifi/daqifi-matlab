@@ -1,7 +1,7 @@
 function rec = readLog(file, info)
 %READLOG Read a DAQiFi recording from a file.
 %   REC = daqifi.readLog(FILE) reads a recording from the board's SD card (.bin, .csv or
-%   .json), or a CSV file that the DAQiFi app exported.
+%   .json), or a CSV file that the DAQiFi app exported or that DAQiFi Live saved.
 %
 %   REC.time     seconds since the first sample, one row for each sample
 %   REC.data     the values, one column for each channel
@@ -57,7 +57,7 @@ else
         rec = readJson(text, file);
     elseif start(1) == '#' || ~isempty(regexp(start, '^(timestamp,|(ain|ch)\d+_ts,|dio_ts,)', 'once'))
         rec = readBoardCsv(text, file);
-    elseif ~isempty(regexp(start, '^"?(Time|Relative Time \(s\))"?[,;\t]', 'once'))
+    elseif ~isempty(regexp(start, '^"?(Time|Relative Time \(s\)|time_s( simulated)?)"?[,;\t]', 'once'))
         rec = readAppCsv(text, file);
     else
         error('daqifi:NotARecording', 'The file "%s" is not a DAQiFi recording.', file);
@@ -217,17 +217,23 @@ end
 function rec = readAppCsv(text, file)
 stop = find(text == sprintf('\n'), 1);
 header = strtrim(text(1:stop));
-delimiter = regexp(header, '^"?(?:Time|Relative Time \(s\))"?([,;\t])', 'tokens', 'once');
+delimiter = regexp(header, '^"?(?:Time|Relative Time \(s\)|time_s(?: simulated)?)"?([,;\t])', 'tokens', 'once');
 delimiter = delimiter{1};
 names = regexp(header, ['("(?:[^"]|"")*"|[^' delimiter ']*)(?:' delimiter '|$)'], 'tokens');
 names = strtrim([names{:}]);
 names = regexprep(names(~cellfun('isempty', names)), '^"(.*)"$', '$1');
 names = strrep(names, '""', '"');
+isLive = strncmp(names{1}, 'time_s', 6);
+if isLive
+    % live.daqifi.com writes "AI0 Pump (V)" and "DIO1 Door". The app writes "Pump [AI0] (V)" and "Door [DIO1] (0/1)".
+    names = regexprep(names, '^(AI\d+) (.+) \(V\)$', '$2 [$1] (V)');
+    names = regexprep(names, '^(DIO\d+) (.+)$', '$2 [$1]');
+end
 body = text(stop + 1:end);
 if delimiter ~= ','
     body = regexprep(body, '(\d),(\d)', '$1.$2');   % a decimal comma
 end
-if strncmp(names{1}, 'Relative', 8)
+if isLive || strncmp(names{1}, 'Relative', 8)
     [table, skipped] = readNumbers(body, numel(names), delimiter);
     time = table(:, 1);
     data = table(:, 2:end);

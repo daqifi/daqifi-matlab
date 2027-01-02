@@ -92,7 +92,7 @@ tt = daqifi.toTimetable(rec);        % for stackedplot, retime, synchronize…
 ```
 
 `readLog` opens the `.bin`, `.csv` and `.json` files of the SD card, and the CSV files that the DAQiFi app
-exports.
+exports or that [DAQiFi Live](https://live.daqifi.com) saves.
 
 A `.bin` file has no calibration in it. For a Nyquist 1, `readLog` uses the nominal range of 0 to 5 V. To use
 the calibration of your own board, connect it and pass its description:

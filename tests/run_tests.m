@@ -156,6 +156,18 @@ rec = daqifi.readLog(temporary('.csv', uint8(sprintf('Relative Time (s),AI0 (V),
 check(strcmp(rec.unit, 'V') && isequal(rec.units, {'V', 'V'}) && strcmp(rec.scaling, 'calibrated'));
 end
 
+function test_a_file_of_DAQiFi_Live()
+rec = daqifi.readLog(temporary('.csv', uint8(sprintf(['time_s,"AI0 Pump, left (V)",AI3 (V),DIO0 Door (1),DIO1\r\n' ...
+    '0.000000,0.0000,4.8828,0,1\r\n0.010000,0.0012,,1,1\r\n0.020000,0.0024,4.8804,0,\r\n']))));
+check(isequal(rec.names, {'Pump, left [AI0] (V)', 'AI3 (V)'}) && isequal(rec.channels, [0 3]) && rec.rate == 100);
+check(strcmp(rec.unit, 'V') && strcmp(rec.scaling, 'calibrated'));
+near(rec.data, [0 4.8828; 0.0012 NaN; 0.0024 4.8804], 1e-12);
+near(rec.digital(:, 1:2), [0 1; 1 1; 0 NaN], 0);
+rec = daqifi.readLog(temporary('.csv', uint8(sprintf('time_s simulated,AI0 simulated (V)\r\n0.0,1.5\r\n0.1,1.6\r\n'))));
+check(isequal(rec.names, {'simulated [AI0] (V)'}) && isequal(rec.channels, 0));
+fails('daqifi:NotARecording', @() daqifi.readLog(temporary('.csv', uint8('time_sent,AI0 (V)'))));
+end
+
 function test_app_export_with_other_names()
 % These two files come from the tests of the app.
 a = daqifi.readLog(fixture('app_export_absolute.csv'));
